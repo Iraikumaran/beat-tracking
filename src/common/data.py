@@ -14,7 +14,11 @@ SR = 22050
 def split(name):
     with open(os.path.join(ROOT, "data", "splits", f"{name}_filtered.txt")) as f:
         tracks = [line.strip().split("/")[-1][:-4] for line in f if line.strip()]
-    return [t for t in tracks if os.path.exists(audio_path(t)) and os.path.exists(beat_path(t))]
+    found = [t for t in tracks if os.path.exists(audio_path(t)) and os.path.exists(beat_path(t))]
+    # stop instead of silently writing empty result files
+    if not found:
+        raise SystemExit(f"No GTZAN audio or beats found. Audio folder: {AUDIO_DIR} (set GTZAN_AUDIO), annotations: {ANN_DIR}")
+    return found
 
 
 # "rock.00004" -> "rock"
