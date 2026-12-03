@@ -5,3 +5,4 @@ pandas
 matplotlib
 mir_eval
 librosa
+torch
