@@ -146,6 +146,9 @@ def tempo_change():
 def giantsteps():
     # same table as GTZAN, for the 664 GiantSteps EDM clips
     d = load("tempo_giantsteps.csv")
+    # a few v2 labels are 0 BPM (no steady tempo): leave those tracks out
+    ref = num(d, "ref_bpm")
+    d = d[~d.track.isin(ref[ref.value <= 0].track)]
     t = num(d, "acc1").groupby("method").value.mean() * 100
     t2 = num(d, "acc2").groupby("method").value.mean() * 100
     oc = d[d.metric == "octave"].groupby(["method", "value"]).size().unstack(fill_value=0)
@@ -160,10 +163,16 @@ def giantsteps():
             rows.append(f"{name} & {t[m]:.1f} & {t2[m]:.1f} & {100*o.get('half',0)/n:.1f} & {100*o.get('double',0)/n:.1f} \\\\")
     table("tab_giantsteps.tex", rows)
     for key, m in (("AC", "autocorr"), ("Prior", "autocorr+prior"), ("PulsePrior", "autocorr+pulse+prior"), ("Librosa", "librosa"), ("Madmom", "madmom")):
-        macros[f"GSAccOne{key}"] = f"{t.get(m, np.nan):.1f}"
-        macros[f"GSAccTwo{key}"] = f"{t2.get(m, np.nan):.1f}"
+        if m in t:
+            macros[f"GSAccOne{key}"] = f"{t[m]:.1f}"
+            macros[f"GSAccTwo{key}"] = f"{t2[m]:.1f}"
     macros["GSHalfPrior"] = f"{100*oc.loc['autocorr+prior'].get('half',0)/n:.1f}"
     macros["GSDoublePrior"] = f"{100*oc.loc['autocorr+prior'].get('double',0)/n:.1f}"
+    # share of tracks where librosa picks two thirds of the true tempo (a 3:2 error Acc2 does not forgive)
+    if "librosa" in t:
+        lib = d[d.method == "librosa"]
+        ratio = num(lib, "bpm").set_index("track").value / num(lib, "ref_bpm").set_index("track").value
+        macros["GSTwoThirdLibrosa"] = f"{100*(abs(ratio - 2/3) < 0.04*2/3).mean():.1f}"
 
 
 def tempo_ramp():
