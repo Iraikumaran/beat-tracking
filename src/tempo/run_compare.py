@@ -5,6 +5,7 @@ from ..common.evaluate import write_rows
 from .metrics import acc1, acc2, octave_label
 
 
+# librosa reference tempo
 def librosa_tempo(path):
     import librosa
     y = data.load_audio(path)
@@ -12,6 +13,7 @@ def librosa_tempo(path):
     return float(np.atleast_1d(fn(y=y, sr=data.SR))[0])
 
 
+# madmom reference: neural network beat activation, then its tempo estimator
 def madmom_tempo(path):
     from scipy.signal import resample_poly
     from madmom.audio.signal import Signal
@@ -22,6 +24,7 @@ def madmom_tempo(path):
     return float(TempoEstimationProcessor(fps=100)(act)[0][0])
 
 
+# use only the reference libraries that are installed
 def available():
     methods = {}
     for name, fn, mod in (("librosa", librosa_tempo, "librosa"), ("madmom", madmom_tempo, "madmom")):
@@ -33,6 +36,7 @@ def available():
     return methods
 
 
+# run librosa and madmom on the same clips and save tempo_compare.csv
 def main():
     methods = available()
     rows = []

@@ -5,9 +5,11 @@ from ..common.evaluate import write_rows
 from . import autocorr as ac
 from .metrics import acc1, acc2, octave_label
 
-METHODS = {"autocorr": ac.tempo_autocorr, "autocorr+pulse": ac.tempo_pulse, "autocorr+prior": ac.tempo_prior, "ioi_hist": ac.tempo_ioi}
+METHODS = {"autocorr": ac.tempo_autocorr, "autocorr+pulse": ac.tempo_pulse, "autocorr+prior": ac.tempo_prior,
+           "autocorr+pulse+prior": ac.tempo_pulse_prior, "ioi_hist": ac.tempo_ioi}
 
 
+# run every tempo method on the GTZAN test split and save tempo_gtzan.csv
 def main():
     rows = []
     for t in data.split("test"):

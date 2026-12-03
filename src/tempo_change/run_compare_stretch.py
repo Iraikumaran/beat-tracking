@@ -23,6 +23,7 @@ def madmom_tempo(x):
     return float(TempoEstimationProcessor(fps=100)(act)[0][0])
 
 
+# librosa and madmom on the same stretched clips
 def main():
     methods = {m: f for m, f in (("librosa", librosa_tempo), ("madmom", madmom_tempo)) if m in os.environ.get("METHODS", "librosa,madmom")}
     rows = []

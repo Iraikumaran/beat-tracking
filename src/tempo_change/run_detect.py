@@ -11,6 +11,7 @@ N = int(os.environ.get("N_TRACKS", 60))
 PAIRS = ((0.85, 1.15), (1.15, 0.85))
 
 
+# PI5: splice each clip at a random time and measure how far off the detected change is
 def main():
     rows = []
     rng = np.random.default_rng(0)

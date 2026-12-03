@@ -62,13 +62,15 @@ def tempo():
     macros["NTempo"] = n
     rows = []
     names = (("ioi_hist", "IOI histogram"), ("autocorr", "Autocorr. (PI1)"), ("autocorr+pulse", "+ pulse trains (PI3)"),
-             ("autocorr+prior", "+ octave decision (PI5)"), ("librosa", "librosa"), ("madmom", "madmom"))
+             ("autocorr+prior", "+ octave decision (PI5)"), ("autocorr+pulse+prior", "+ pulse + octave dec."),
+             ("librosa", "librosa"), ("madmom", "madmom"))
     for m, name in names:
         if m in t:
             o = oc.loc[m]
             rows.append(f"{name} & {t[m]:.1f} & {t2[m]:.1f} & {100*o.get('half',0)/n:.1f} & {100*o.get('double',0)/n:.1f} & {sec[m]:.1f} \\\\")
     table("tab_tempo.tex", rows)
-    for key, m in (("AC", "autocorr"), ("Pulse", "autocorr+pulse"), ("Prior", "autocorr+prior"), ("IOI", "ioi_hist"), ("Librosa", "librosa"), ("Madmom", "madmom")):
+    for key, m in (("AC", "autocorr"), ("Pulse", "autocorr+pulse"), ("Prior", "autocorr+prior"), ("PulsePrior", "autocorr+pulse+prior"),
+                   ("IOI", "ioi_hist"), ("Librosa", "librosa"), ("Madmom", "madmom")):
         macros[f"AccOne{key}"] = f"{t.get(m, np.nan):.1f}"
         macros[f"AccTwo{key}"] = f"{t2.get(m, np.nan):.1f}"
     macros["HalfAC"] = f"{100*oc.loc['autocorr'].get('half',0)/n:.1f}"
@@ -139,6 +141,52 @@ def tempo_change():
             macros[f"Det{key}Med"] = f"{v.median():.1f}"
             macros[f"Det{key}Two"] = f"{100*(v <= 2).mean():.0f}"
             macros[f"Det{key}Mean"] = f"{v.mean():.1f}"; macros[f"Det{key}PNinety"] = f"{np.percentile(v, 90):.1f}"
+
+
+def giantsteps():
+    # same table as GTZAN, for the 664 GiantSteps EDM clips
+    d = load("tempo_giantsteps.csv")
+    t = num(d, "acc1").groupby("method").value.mean() * 100
+    t2 = num(d, "acc2").groupby("method").value.mean() * 100
+    oc = d[d.metric == "octave"].groupby(["method", "value"]).size().unstack(fill_value=0)
+    n = d.track.nunique()
+    macros["NGiant"] = n
+    rows = []
+    for m, name in (("ioi_hist", "IOI histogram"), ("autocorr", "Autocorr."), ("autocorr+pulse", "+ pulse trains"),
+                    ("autocorr+prior", "+ octave decision"), ("autocorr+pulse+prior", "+ pulse + octave dec."),
+                    ("librosa", "librosa"), ("madmom", "madmom")):
+        if m in t:
+            o = oc.loc[m]
+            rows.append(f"{name} & {t[m]:.1f} & {t2[m]:.1f} & {100*o.get('half',0)/n:.1f} & {100*o.get('double',0)/n:.1f} \\\\")
+    table("tab_giantsteps.tex", rows)
+    for key, m in (("AC", "autocorr"), ("Prior", "autocorr+prior"), ("PulsePrior", "autocorr+pulse+prior"), ("Librosa", "librosa"), ("Madmom", "madmom")):
+        macros[f"GSAccOne{key}"] = f"{t.get(m, np.nan):.1f}"
+        macros[f"GSAccTwo{key}"] = f"{t2.get(m, np.nan):.1f}"
+    macros["GSHalfPrior"] = f"{100*oc.loc['autocorr+prior'].get('half',0)/n:.1f}"
+    macros["GSDoublePrior"] = f"{100*oc.loc['autocorr+prior'].get('double',0)/n:.1f}"
+
+
+def tempo_ramp():
+    # gradual tempo change: median error of the local estimators, plain and octave-folded
+    d = load("tempo_ramp.csv")
+    e = num(d, "rel_err").groupby("method").value.median() * 100
+    ef = num(d, "rel_err_folded").groupby("method").value.median() * 100
+    names = [m for m in ("local_4s", "local_6s", "local_8s", "librosa_local") if m in e]
+    labels = {"local_4s": "ours 4 s", "local_6s": "ours 6 s", "local_8s": "ours 8 s", "librosa_local": "librosa"}
+    fig, ax = plt.subplots(figsize=(3.4, 1.4))
+    i = np.arange(len(names))
+    ax.bar(i - 0.2, [e[m] for m in names], 0.4, color="0.75", edgecolor="k", linewidth=0.3, label="error")
+    ax.bar(i + 0.2, [ef[m] for m in names], 0.4, color="0.3", edgecolor="k", linewidth=0.3, label="octave-folded error")
+    ax.set_xticks(i); ax.set_xticklabels([labels[m] for m in names])
+    ax.set_ylabel("median rel. error (%)"); ax.legend(frameon=False, fontsize=6)
+    save(fig, "fig_ramp.pdf")
+    for m, k in (("local_4s", "Four"), ("local_6s", "Six"), ("local_8s", "Eight"), ("librosa_local", "Lib")):
+        if m in e:
+            macros[f"RampErr{k}"] = f"{e[m]:.1f}"
+            macros[f"RampFold{k}"] = f"{ef[m]:.1f}"
+    det = num(d, "abs_err_mid_s").value
+    macros["RampDetMed"] = f"{det.median():.1f}"
+    macros["NRamp"] = d.track.nunique()
 
 
 def splice_example():
@@ -361,7 +409,36 @@ def example():
     save(fig, "fig_example.pdf")
 
 
-for fn in (tempo, tempo_change, splice_example, beats, degradation, downbeat, example):
+def mean_f(name, method, condition=None, metric="F"):
+    # mean score of one method in one result file, as a 2-decimal string
+    d = num(load(name), metric)
+    d = d[d.method == method]
+    if condition is not None:
+        d = d[d.condition == condition]
+    return f"{d.value.mean():.2f}" if len(d) else "--"
+
+
+def final_team():
+    # final-week results of Nalluraj and Mani; each block is skipped until its file exists
+    if has("dp_follow.csv"):
+        for m, k in (("dp_fixed", "Fixed"), ("dp_follow", "Follow")):
+            macros[f"DP{k}Clean"] = mean_f("dp_follow.csv", m, "clean")
+            macros[f"DP{k}Ramp"] = mean_f("dp_follow.csv", m, "ramp_0.85_1.15")
+    if has("dp_autotight.csv"):
+        macros["DPAutoTightF"] = mean_f("dp_autotight.csv", "dp_autotight")
+        macros["DPFixedTightF"] = mean_f("dp_autotight.csv", "dp_tight100")
+    if has("degradation_1dss.csv"):
+        for c, k in (("clean", "Clean"), ("noise_-10dB", "NMinusTen"), ("lowpass_1k", "LPOne"), ("mp3_32k", "MPThree")):
+            macros[f"SSDeg{k}"] = mean_f("degradation_1dss.csv", "ss1d", c)
+    if has("tcn_gtzan.csv"):
+        for m, k in (("tcn_peak", "TCN"), ("tcn_dbn", "TCNDBN"), ("tcn_aug_peak", "TCNAug"), ("tcn_aug_dbn", "TCNAugDBN"), ("madmom_1dss", "MadSS")):
+            macros[f"{k}F"] = mean_f("tcn_gtzan.csv", m)
+            macros[f"{k}Time"] = mean_f("tcn_gtzan.csv", m, metric="sec_per_min")
+    if has("downbeat_tcn.csv"):
+        macros["TCNDownF"] = mean_f("downbeat_tcn.csv", "tcn_downbeat")
+
+
+for fn in (tempo, giantsteps, tempo_change, tempo_ramp, splice_example, beats, degradation, downbeat, example, final_team):
     try:
         fn()
     except Exception as e:

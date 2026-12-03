@@ -55,6 +55,7 @@ Still to do: GiantSteps, the 1D State Space tracker, the TCN in PyTorch, and the
 pip install -r requirements.txt
 pip install git+https://github.com/CPJKU/madmom
 bash scripts/get_data.sh
+bash scripts/get_data.sh giantsteps
 ```
 
 Put the GTZAN audio in `data/genres_original/` (Kaggle copy). Then, from the repository root:
@@ -62,6 +63,8 @@ Put the GTZAN audio in `data/genres_original/` (Kaggle copy). Then, from the rep
 ```
 python -m src.tempo.run_tempo
 python -m src.tempo.run_compare
+python -m src.tempo.run_giantsteps
+N_TRACKS=58 python -m src.tempo_change.run_ramp
 N_TRACKS=58 python -m src.tempo_change.run_tempo_change
 N_TRACKS=58 python -m src.tempo_change.run_detect
 python -m src.dp_tracker.run_dp

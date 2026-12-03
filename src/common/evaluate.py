@@ -8,6 +8,7 @@ from .data import RESULTS
 FIELDS = ["track", "dataset", "genre", "method", "condition", "metric", "value"]
 
 
+# F-measure and continuity scores from mir_eval (first 5 s ignored)
 def beat_scores(ref, est, trim=True):
     if trim:
         ref, est = mir_eval.beat.trim_beats(ref), mir_eval.beat.trim_beats(est)
@@ -16,6 +17,7 @@ def beat_scores(ref, est, trim=True):
     return {"F": f, "CMLt": cmlt, "AMLt": amlt}
 
 
+# save results in the shared long format: one row per track, method, condition and metric
 def write_rows(name, rows):
     os.makedirs(RESULTS, exist_ok=True)
     path = os.path.join(RESULTS, name)
@@ -26,6 +28,7 @@ def write_rows(name, rows):
     return path
 
 
+# add a short 1 kHz click at every beat so the result can be listened to
 def click_track(x, beats, sr, length=0.05):
     out = x.copy()
     t = np.arange(int(length * sr)) / sr

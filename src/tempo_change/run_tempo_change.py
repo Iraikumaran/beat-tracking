@@ -13,6 +13,7 @@ WINDOWS = (4.0, 6.0, 8.0, 12.0)
 N = int(os.environ.get("N_TRACKS", 60))
 
 
+# PI1-PI4: stretched clips, local tempo windows and one spliced clip per track
 def main():
     rows, base = [], dict(dataset="gtzan")
     tracks = data.split("test")[::max(1, len(data.split("test")) // N)][:N]

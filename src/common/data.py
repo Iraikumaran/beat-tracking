@@ -10,12 +10,14 @@ RESULTS = os.environ.get("RESULTS_DIR", os.path.join(ROOT, "results"))
 SR = 22050
 
 
+# test/train/valid track names from the artist-filtered split, keeping only clips we have audio and beats for
 def split(name):
     with open(os.path.join(ROOT, "data", "splits", f"{name}_filtered.txt")) as f:
         tracks = [line.strip().split("/")[-1][:-4] for line in f if line.strip()]
     return [t for t in tracks if os.path.exists(audio_path(t)) and os.path.exists(beat_path(t))]
 
 
+# "rock.00004" -> "rock"
 def genre(track):
     return track.split(".")[0]
 
@@ -28,6 +30,7 @@ def beat_path(track):
     return os.path.join(ANN_DIR, "beats", "gtzan_" + track.replace(".", "_") + ".beats")
 
 
+# read a wav, make it mono, scale to -1..1 and resample to 22050 Hz
 def load_audio(path):
     sr, x = wavfile.read(path)
     x = x.astype(np.float32)
@@ -40,6 +43,7 @@ def load_audio(path):
     return x
 
 
+# annotated beat times (s) and, if given, the position of each beat in its bar
 def load_beats(track):
     a = np.loadtxt(beat_path(track), ndmin=2)
     beats = a[:, 0]
@@ -47,5 +51,6 @@ def load_beats(track):
     return beats, pos
 
 
+# reference tempo = 60 / median time between annotated beats
 def ref_tempo(beats):
     return 60.0 / np.median(np.diff(beats))

@@ -20,7 +20,7 @@
 3. Only change your own folders:
    - Irai: `src/common/`, `src/tempo/`, `src/tempo_change/`, `report/`, `scripts/make_figures.py`
    - Nalluraj: `src/dp_tracker/`, `src/degradation/`
-   - Usha: `src/nn/`, `src/downbeat/`
+   - Mani: `src/tcn/`, `src/downbeat/`
    Ask in the group chat before touching someone else's files.
 4. Run your code once before pushing.
 5. `git status` before committing. Only your files should be listed.
