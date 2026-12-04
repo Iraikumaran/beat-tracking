@@ -1,0 +1,47 @@
+Nalluraj, final week (DP beat tracker and degraded audio)
+
+1. Objective 2, PI5: automatic tightness (results/dp_autotight.csv)
+   Regularity = autocorrelation of the onset envelope at the beat period / value at lag 0.
+   Mapping fitted on the GTZAN train split (442 clips; jazz.00054 is a broken wav and is skipped):
+   train clips split into 3 equal groups by regularity (edges 0.343 and 0.537), best tightness per group:
+   low 300, middle 300, high 1000. Then applied to the test split (290 clips).
+   Test split, estimated tempo:   F      CMLt   AMLt
+     dp_tight100 (fixed)          0.759  0.570  0.852
+     dp_autotight                 0.766  0.578  0.857
+   Small gain (+0.007 F). Tightness 300 used on 183 clips, 1000 on 107.
+
+2. Objective 1, PI5: tempo following (results/dp_follow.csv)
+   Local beat period every 1 s from 8 s windows (kept within -25%/+33% of the global period),
+   used in the DP penalty instead of one fixed period. 58 test clips (same sampling as run_degradation).
+                                  F      CMLt   AMLt
+     clean           dp_fixed     0.792  0.631  0.905
+     clean           dp_follow    0.793  0.630  0.897
+     ramp_0.85_1.15  dp_fixed     0.677  0.385  0.752
+     ramp_0.85_1.15  dp_follow    0.724  0.427  0.827
+   Following the tempo recovers about a third of the drop on ramped clips and costs nothing on normal clips.
+
+3. Objective 2, PI3: 1D State Space under degradation (results/degradation_1dss.csv)
+   madmom RNN beat activation (as in run_madmom_degradation.py), cut to 50 fps (top frame of each peak kept),
+   decoded with inference_1D from the 1D State Space package (jump_reward_inference). Same 58 clips and
+   13 conditions as run_degradation.py / run_madmom_degradation.py.
+   Mean F:                 ss1d   madmom DBN   our DP (est. tempo)
+     clean                 0.38   0.90         0.79
+     noise_-10dB           0.17   0.68         0.60
+     lowpass_1k            0.29   0.85         0.75
+     mp3_32k               0.39   0.90         0.79
+   Negative result: with madmom's activation the 1D State Space decoder scores far below madmom's own DBN
+   decoder on the same activation (0.38 vs 0.90 clean). Scaling the activation to max 1 or shifting the beats
+   did not help (5-clip check), and the decoder is also unstable on clean synthetic activations, so the gap
+   seems to come from the decoder with this input (it was built for BeatNet activations), not from the audio.
+   Its drop under degradation follows the same pattern as the others: noise -10 dB hurts most, MP3 barely matters.
+
+Run commands (from the repo root):
+   python -m src.dp_tracker.run_autotight
+   N_TRACKS=58 python -m src.dp_tracker.run_follow
+   N_TRACKS=58 python -m src.degradation.run_1dss_degradation
+
+New pip packages (only for run_1dss_degradation):
+   pip install git+https://github.com/CPJKU/madmom        (already in README)
+   pip install --no-deps jump-reward-inference             (1D State Space; --no-deps skips BeatNet, torch and an old numba it does not need here)
+   matplotlib                                              (already in requirements.txt; imported by jump_reward_inference)
+   ffmpeg must be installed for the MP3 conditions (brew install ffmpeg on macOS)
