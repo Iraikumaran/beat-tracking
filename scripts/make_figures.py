@@ -248,6 +248,11 @@ def beats():
     sources.append(("MLP + peak picking", nn, "0.55"))
     if nnm is not None:
         sources.append(("MLP + DBN", nnm[nnm.method == "mlp_dbn"], "1.0"))
+    # Mani's final-week rows: TCN with both decoders, and madmom's activation decoded with the 1D state space
+    if has("tcn_gtzan.csv"):
+        tcn = load("tcn_gtzan.csv")
+        for lab, m in (("TCN + peak picking", "tcn_peak"), ("TCN + DBN", "tcn_dbn"), ("madmom RNN + 1D state space", "madmom_1dss")):
+            sources.append((lab, tcn[tcn.method == m], None))
     rows, gen = [], {}
     for lab, fr, col in sources:
         vals = [num(fr, m).value.mean() for m in ("F", "CMLt", "AMLt")]
@@ -255,14 +260,15 @@ def beats():
         gen[lab] = (num(fr, "F").groupby("genre").value.mean(), col, vals)
     table("tab_beats.tex", rows)
     key = {"DP, estimated tempo": "DP", "DP, oracle tempo": "DPOracle", "librosa beat\\_track": "Lib", "madmom RNN + DBN": "Mad",
-           "MLP + peak picking": "NN", "MLP + DBN": "NNDBN"}
+           "MLP + peak picking": "NN", "MLP + DBN": "NNDBN", "TCN + peak picking": "TabTCN", "TCN + DBN": "TabTCNDBN",
+           "madmom RNN + 1D state space": "TabMadSS"}
     for lab, (_, _, vals) in gen.items():
         macros[f"{key[lab]}F"], macros[f"{key[lab]}CML"], macros[f"{key[lab]}AML"] = (f"{x:.2f}" for x in vals)
     macros["NBeat"] = nn.track.nunique()
     macros["NNFullSentence"] = ""
     if has("nn_gtzan_full.csv"):
         full = num(load("nn_gtzan_full.csv"), "F").value.mean()
-        macros["NNFullSentence"] = f"Training on all 639 readable training and validation clips gives F = {full:.2f} with peak picking, against {num(nn, "F").value.mean():.2f} with 160 clips, so more data helps only a little."
+        macros["NNFullSentence"] = f"Training on all 639 readable training and validation clips gives F = {full:.2f} with peak picking, against {num(nn, 'F').value.mean():.2f} with 160 clips, so more data helps only a little."
     plot = [(lab, g, c) for lab, (g, c, _) in gen.items() if c is not None]
     fig, ax = plt.subplots(figsize=(3.4, 1.6))
     i = np.arange(len(GENRES)); w = 0.8 / len(plot)

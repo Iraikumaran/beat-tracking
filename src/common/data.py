@@ -17,7 +17,7 @@ def split(name):
     found = [t for t in tracks if os.path.exists(audio_path(t)) and os.path.exists(beat_path(t))]
     # stop instead of silently writing empty result files
     if not found:
-        raise SystemExit(f"No GTZAN audio or beats found. Audio folder: {AUDIO_DIR} (set GTZAN_AUDIO), annotations: {ANN_DIR}")
+        raise FileNotFoundError(f"No GTZAN audio or beats found. Audio folder: {AUDIO_DIR} (set GTZAN_AUDIO), annotations: {ANN_DIR}")
     return found
 
 

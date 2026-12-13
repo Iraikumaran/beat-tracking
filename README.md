@@ -2,7 +2,7 @@
 
 CSC 475/575, University of Victoria, Fall 2026
 
-Irai Kumaran Sivanesan, Nalluraj Babu, Manivannan Usha Sundaresan (Mani)
+Irai kumaran Sivanesan, Nalluraj Babu, Manivannan Usha Sundaresan (Mani)
 
 Repository: https://github.com/Iraikumaran/beat-tracking
 
@@ -12,31 +12,53 @@ This is Default Project 2. The goal is to estimate the tempo of a song (in BPM) 
 
 Each of us will build one method from scratch: an autocorrelation tempo estimator, a dynamic programming beat tracker, and a small neural network beat tracker. We will compare them with existing tools (librosa, madmom and the 1D State Space tracker) on GTZAN and GiantSteps. Beyond the basic comparison, each of us will look at one known weak spot of beat tracking: songs that change tempo, noisy or low quality audio, and finding the first beat of each bar (the downbeat).
 
-## Progress (Nov 16, 2026)
+## Final Results (Dec 13, 2026)
 
-All results are on the artist-filtered GTZAN test split (290 clips). Every experiment was run twice and gave the same numbers.
+All GTZAN results are on the artist-filtered test split (290 clips) unless a smaller sample is named. Every number below is produced by `scripts/make_figures.py` from the CSV files in `results/`.
+
+**Tempo estimation (Irai)**
 
 | Method | Result |
 |---|---|
-| Autocorrelation tempo, plain / with octave decision | Acc1 39.3% / 66.6% (librosa 70.7%, madmom 81.4%) |
-| Tempo change detection on spliced clips | within 2 s in 75% of clips |
-| DP beat tracker, estimated / true tempo | F 0.76 / 0.84 (librosa 0.76, madmom 0.88) |
-| DP tracker at 1 kHz low pass / -10 dB pink noise | F 0.75 / 0.60 (clean 0.79) |
-| MLP beat tracker, peak picking / madmom DBN | F 0.64 / 0.83 |
-| Downbeat finder on true beats | F 0.34 (first beat 0.26, madmom bar tracker 0.76) |
+| Autocorrelation tempo, plain / with octave decision, GTZAN | Acc1 39.3% / 66.6% (librosa 70.7%, madmom 81.4%) |
+| Pulse trains added to the octave decision, GTZAN | Acc1 49.0% (negative result: pulse trains favour half tempo) |
+| GiantSteps EDM (661 clips), plain / with octave decision | Acc1 20.7% / 53.1% (librosa 40.8%; librosa picks 2/3 of the tempo on 27.8% of clips) |
+| Tempo change detection on spliced clips (58) | within 2 s in 75% of clips (46% without octave folding) |
+| Local tempo on gradual ramps 0.85 to 1.15 (58) | median error 2.1%, 1.4% after octave folding (librosa 1.8%) |
 
-PI status (D done, P partly done, - not started):
+**DP beat tracker and degraded audio (Nalluraj)**
+
+| Method | Result |
+|---|---|
+| DP beat tracker, estimated / true tempo | F 0.76 / 0.84 (librosa 0.76, madmom 0.88) |
+| DP tracker at 1 kHz low pass / -10 dB pink noise (58) | F 0.75 / 0.60 (clean 0.79) |
+| Automatic tightness vs fixed tightness 100 | F 0.766 vs 0.759 |
+| Tempo following on ramped clips (58), fixed / following | F 0.68 / 0.72 (no loss on normal clips) |
+| 1D State Space decoder on madmom's activation (58) | F 0.38 clean, 0.17 at -10 dB (negative result: built for BeatNet activations) |
+
+**Neural network beat and downbeat tracking (Mani)**
+
+| Method | Result |
+|---|---|
+| MLP beat tracker, peak picking / madmom DBN | F 0.64 / 0.83 |
+| TCN beat tracker (27k parameters), peak picking / madmom DBN | F 0.75 / 0.83, CMLt 0.46 / 0.71 |
+| TCN + DBN speed vs madmom | 0.23 vs 5.77 s per minute of audio (about 25x faster, F 0.83 vs 0.88) |
+| TCN with time-stretch augmentation, peak / DBN | F 0.75 / 0.83 (no clear change on GTZAN) |
+| madmom activation + 1D State Space decoder | F 0.36 (same negative result as above) |
+| Downbeats: TCN downbeat output / madmom joint model | F 0.54 / 0.65 (bass and kick finder on true beats 0.34) |
+
+PI status (D done, D* done with a negative result):
 
 | Member | Obj. | PI1 | PI2 | PI3 | PI4 | PI5 |
 |---|---|---|---|---|---|---|
-| Irai | 1 | D | P | P (partial replication, negative result) | D | D |
+| Irai | 1 | D | D | D* | D | D |
 | Irai | 2 | D | D | D | D | D |
-| Nalluraj | 1 | D | D | D | D | - |
-| Nalluraj | 2 | D | D | P | D | - |
-| Mani | 1 | D | P | D | P | - |
-| Mani | 2 | D | D | D | D | - |
+| Nalluraj | 1 | D | D | D | D | D |
+| Nalluraj | 2 | D | D | D* | D | D |
+| Mani | 1 | D | D | D | D* | D |
+| Mani | 2 | D | D | D | D | D |
 
-Still to do: GiantSteps, the 1D State Space tracker, the TCN in PyTorch, and the remaining advanced goals.
+All performance indicators are done.
 
 ## Repository
 
@@ -54,11 +76,12 @@ Still to do: GiantSteps, the 1D State Space tracker, the TCN in PyTorch, and the
 ```
 pip install -r requirements.txt
 pip install git+https://github.com/CPJKU/madmom
+pip install --no-deps jump-reward-inference
 bash scripts/get_data.sh
 bash scripts/get_data.sh giantsteps
 ```
 
-Put the GTZAN audio in `data/genres_original/` (Kaggle copy). Then, from the repository root:
+Put the GTZAN audio in `data/genres_original/` (Kaggle copy), or set `GTZAN_AUDIO` to its folder. Then, from the repository root:
 
 ```
 python -m src.tempo.run_tempo
@@ -72,10 +95,15 @@ python -m src.dp_tracker.run_validate
 N_TRACKS=58 python -m src.degradation.run_degradation
 N_TRACKS=58 python -m src.degradation.run_robust
 N_TRACKS=58 python -m src.degradation.run_madmom_degradation
+N_TRACKS=58 python -m src.degradation.run_1dss_degradation
+python -m src.dp_tracker.run_autotight
+N_TRACKS=58 python -m src.dp_tracker.run_follow
 python -m src.tcn.run_nn
 python -m src.tcn.run_madmom
+python -m src.tcn.run_tcn
 python -m src.downbeat.run_downbeat
 python -m src.downbeat.run_madmom_downbeat
+python -m src.downbeat.run_tcn_downbeat
 python scripts/make_figures.py
 ```
 
@@ -106,7 +134,7 @@ For tempo we use Accuracy1 and Accuracy2 [8]. For beats and downbeats we use F-m
 | 6 | Nov 24 to 30 | Finish experiments, advanced goals if time allows |
 | 7 | Dec 1 to 7 | Write the report and prepare the presentation |
 
-Weeks 1 to 4 are done. The revised plan for weeks 5 and 6 is in the progress reports.
+All weeks are done.
 
 ## Related Work
 
@@ -122,7 +150,7 @@ For songs with changing tempo, Grosche and Müller [16] estimate the tempo local
 2. Could you point us to the Marsyas implementation of your tempo estimator, so Irai can compare against it?
 3. **Possible extension.** We are curious how these methods would work on South Indian music. Carnatic music uses rhythm cycles of 3, 5, 7 or 8 beats, and Tamil film music mixes Western drums with Indian percussion. Annotated Carnatic data exists in the CompMusic and Saraga collections [19]. Would it be feasible and worthwhile to test our methods on this music in place of some of our advanced goals? If not, we will stay with the plan above.
 
-## Irai Kumaran Sivanesan
+## Irai kumaran Sivanesan
 
 Role: tempo estimation
 

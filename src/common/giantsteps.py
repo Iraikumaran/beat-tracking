@@ -15,11 +15,11 @@ def tracks():
     # every clip that has both an mp3 and a tempo label
     ann = os.path.join(GS_DIR, "annotations_v2", "tempo")
     if not os.path.isdir(ann):
-        raise SystemExit(f"GiantSteps not found in {GS_DIR}: run bash scripts/get_data.sh giantsteps")
+        raise FileNotFoundError(f"GiantSteps not found in {GS_DIR}: run bash scripts/get_data.sh giantsteps")
     names = sorted(f[:-4] for f in os.listdir(ann) if f.endswith(".bpm"))
     found = [n for n in names if os.path.exists(audio_path(n))]
     if not found:
-        raise SystemExit(f"No GiantSteps mp3 files in {GS_DIR}/audio: run bash scripts/get_data.sh giantsteps")
+        raise FileNotFoundError(f"No GiantSteps mp3 files in {GS_DIR}/audio: run bash scripts/get_data.sh giantsteps")
     return found
 
 
