@@ -1,0 +1,59 @@
+Mani, final week (TCN beat tracker, 1D State Space comparison, augmentation, TCN downbeats)
+
+All numbers: artist-filtered GTZAN test split (290 clips), trained on the same 160 clips as the MLP
+(16 per genre from train + valid). Every 10th training clip is held out to pick the best weights.
+Seeds are fixed and torch runs on one thread: a rerun of the training gave identical weights.
+
+1. Objective 1, PI2: TCN beat tracker (results/tcn_gtzan.csv, methods tcn_peak, tcn_dbn)
+   Input 40 log-mel bands (src/common/features.log_mel), each band scaled to mean 0, spread 1.
+   5 dilated 1D conv layers (dilations 1, 2, 4, 8, 16, kernel 5, 32 channels, ELU, dropout 0.1),
+   then a 1x1 conv to one sigmoid output per frame. 27,073 parameters. Receptive field 125 frames = 1.45 s.
+   Loss: binary cross-entropy per frame. Adam, learning rate 0.002, 3000 steps of 16 random 8 s windows.
+   Training time on a 2-core CPU, no GPU: 3.0 min (plain), 3.7 min (augmented).
+                       F      CMLt   AMLt   sec/min
+     tcn_peak          0.746  0.463  0.585  0.158
+     tcn_dbn           0.832  0.711  0.894  0.231
+     (MLP from week 4: mlp_peaks F 0.64, mlp_dbn F 0.83)
+   The TCN beats the MLP clearly with peak picking (+0.11 F, CMLt 0.23 -> 0.46), but with madmom's DBN both
+   end at F 0.83: the DBN already adds the steady pulse that the TCN learns. Classical is still the hardest
+   genre (F 0.45 with DBN); disco and hip hop are easiest (0.98, 0.95).
+
+2. Objective 1, PI4: comparison with madmom and the 1D State Space (method madmom_1dss)
+   madmom RNN activation decoded with the 1D State Space (inference_1D, jump_reward_inference), using
+   Nalluraj's adapter in src/degradation/run_1dss_degradation.py (imported, not copied or changed).
+                       F      CMLt   AMLt   sec/min
+     madmom_1dss       0.363  0.112  0.238  5.738
+     madmom RNN + DBN  0.88   0.79   0.94   (week 4, nn_madmom.csv); 5.77 sec/min on the same machine as above
+   Speed: our TCN + DBN needs 0.23 s per minute of audio, about 25x faster than madmom (5.77), at F 0.83
+   against 0.88. The 1D State Space decoding is not the slow part: madmom's RNN takes almost all of the time.
+   Negative result, same as Nalluraj's (0.38 on 58 clips): with madmom's activation the 1D State Space
+   decoder scores far below madmom's own DBN; it was built for BeatNet activations.
+
+3. Objective 1, PI5: time-stretch augmentation (methods tcn_aug_peak, tcn_aug_dbn)
+   Two extra copies of each training clip, stretched by a random factor in 0.8-1.2 with
+   src.tempo_change.stretch.stretch (imported), beat times divided by the factor. Held-out clips not stretched.
+                       F      CMLt   AMLt   sec/min
+     tcn_aug_peak      0.754  0.475  0.590  0.153
+     tcn_aug_dbn       0.832  0.701  0.908  0.226
+   Paired difference augmented - plain (bootstrap 95% CI): peak +0.007 [0.000, 0.014], DBN 0.000 [-0.011, 0.012].
+   Augmentation makes almost no difference on GTZAN. A likely reason: GTZAN clips already cover a wide
+   range of tempi, and the test clips are not stretched, so the model gains little from extra tempi.
+
+4. Objective 2, PI5: downbeat output on the TCN (results/downbeat_tcn.csv, method tcn_downbeat)
+   Same TCN with a second sigmoid output for downbeats (frames within one frame of an annotated downbeat),
+   trained on the same 160 clips; decoded with madmom's DBNDownBeatTrackingProcessor (3 or 4 beats per bar).
+     tcn_downbeat F = 0.538 (290 clips)
+     compare: madmom joint 0.65, our bass/kick finder on the network's beats 0.17, on true beats 0.34
+   Best for hip hop (0.77) and pop (0.72), worst for classical (0.17) and blues (0.33).
+
+Run commands (from the repo root, after the GTZAN audio is in data/genres_original):
+   python -m src.tcn.run_tcn               (trains both TCNs, writes tcn_gtzan.csv, about 70 min on 2 cores,
+                                            most of it madmom's RNN for the 1D State Space and timing)
+   python -m src.downbeat.run_tcn_downbeat (writes downbeat_tcn.csv, about 5 min)
+   TCN_STEPS sets the number of training steps (default 3000); N_TRACKS limits the test clips.
+
+New pip packages:
+   torch (already being added to requirements.txt)
+   pip install --no-deps jump-reward-inference   (same as Nalluraj's, for madmom_1dss)
+
+Model weights saved (small, 113 KB each): results/tcn_beat.pt, results/tcn_aug_beat.pt, results/tcn_downbeat.pt
